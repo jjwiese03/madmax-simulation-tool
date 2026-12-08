@@ -67,6 +67,15 @@ export class Disc {
     get rightEdge() {
         return this.position + this.width
     }
+     /**
+     * The position of the left edge of the disc (`position`).
+     *
+     * @type {number}
+     * @readonly
+     */
+    get leftEdge() {
+        return this.position
+    }
 
     get properties() {
         return 
@@ -112,8 +121,8 @@ export class Disc {
      * @param {boolean} [deselectOthers=true] - Whether to deselect all other discs first.
      * @returns {void}
      */
-    selectDisc(deselectOthers = true){
-        this.collection.selectDisc(this, deselectOthers);
+    select(deselectOthers = true){
+        this.collection.select(this, deselectOthers);
     }
 
     /**
@@ -121,7 +130,7 @@ export class Disc {
      *
      * @returns {void}
      */
-    deselectDisc(){
+    deselect(){
         this.selected = false;
         this.collection.emit("disc:selected", this.collection.selectedDiscs);
     }
@@ -423,7 +432,7 @@ export class DiscCollection {
     /**
      * Returns the disc located at the given position, if any.
      *
-     * @param {number} position - The position to check.
+     * @param {number} position - The position (in cm) to check.
      * @returns {Disc|null} The disc covering `position`, or `null` if none does.
      */
     onDisc(position) {
@@ -603,14 +612,14 @@ export class DiscCollection {
      *        Whether to emit a `disc:selected` event.
      * @returns {void}
      */
-    selectDisc(disc, deselectOthers = true, triggerEvent = true){
+    select(disc, deselectOthers = true, triggerEvent = true){
 
         if (deselectOthers){
             this.discs.forEach(d => d.selected = false);
         }
 
         if (disc instanceof Array){
-            disc.forEach(d => this.selectDisc(d, false, false));
+            disc.forEach(d => this.select(d, false, false));
             this.emit("disc:selected", this.selectedDiscs)
             return;
         }

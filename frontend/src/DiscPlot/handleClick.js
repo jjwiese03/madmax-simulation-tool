@@ -32,15 +32,15 @@ discplot.discCanvas.addEventListener("mousedown", (event) => {
 
     if (disc != null) {
         if (event.button === 0) {
-            disc.selectDisc(!event.ctrlKey);
+            disc.select(!(event.ctrlKey || window.discplot.discConfig.discs.length > 1));
         }
         else if (event.button === 2 && event.ctrlKey) {
             if (disc.selected) {
-                disc.deselectDisc();
+                disc.deselect();
                 return;
             }
             else {
-                disc.selectDisc(false);
+                disc.select(false);
             }
         }
 

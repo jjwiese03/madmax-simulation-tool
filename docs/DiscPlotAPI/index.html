@@ -130,15 +130,15 @@
                       </a></li>
                       
                       <li><a
-                        href='#discselectdisc'
+                        href='#discselect'
                         class='regular pre-open'>
-                        #selectDisc
+                        #select
                       </a></li>
                       
                       <li><a
-                        href='#discdeselectdisc'
+                        href='#discdeselect'
                         class='regular pre-open'>
-                        #deselectDisc
+                        #deselect
                       </a></li>
                       
                       <li><a
@@ -308,9 +308,9 @@
                       </a></li>
                       
                       <li><a
-                        href='#disccollectionselectdisc'
+                        href='#disccollectionselect'
                         class='regular pre-open'>
-                        #selectDisc
+                        #select
                       </a></li>
                       
                       <li><a
@@ -1312,11 +1312,11 @@ DiscCollection and know their own index within that array.</p>
       </div>
     </div>
   
-    <div class='border-bottom' id='discselectdisc'>
+    <div class='border-bottom' id='discselect'>
       <div class="clearfix small pointer toggle-sibling">
         <div class="py1 contain">
             <a class='icon pin-right py1 dark-link caret-right'>▸</a>
-            <span class='code strong strong truncate'>selectDisc(deselectOthers)</span>
+            <span class='code strong strong truncate'>select(deselectOthers)</span>
         </div>
       </div>
       <div class="clearfix display-none toggle-target">
@@ -1326,7 +1326,7 @@ DiscCollection and know their own index within that array.</p>
 
   <p>Selects this disc within its parent collection.</p>
 
-    <div class='pre p1 fill-light mt0'>selectDisc(deselectOthers: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>): void</div>
+    <div class='pre p1 fill-light mt0'>select(deselectOthers: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>): void</div>
   
   
 
@@ -1383,11 +1383,11 @@ DiscCollection and know their own index within that array.</p>
       </div>
     </div>
   
-    <div class='border-bottom' id='discdeselectdisc'>
+    <div class='border-bottom' id='discdeselect'>
       <div class="clearfix small pointer toggle-sibling">
         <div class="py1 contain">
             <a class='icon pin-right py1 dark-link caret-right'>▸</a>
-            <span class='code strong strong truncate'>deselectDisc()</span>
+            <span class='code strong strong truncate'>deselect()</span>
         </div>
       </div>
       <div class="clearfix display-none toggle-target">
@@ -1397,7 +1397,7 @@ DiscCollection and know their own index within that array.</p>
 
   <p>Deselects this disc and emits a <code>disc:selected</code> event on the parent collection.</p>
 
-    <div class='pre p1 fill-light mt0'>deselectDisc(): void</div>
+    <div class='pre p1 fill-light mt0'>deselect(): void</div>
   
   
 
@@ -3187,11 +3187,11 @@ applied for any missing property.</p>
       </div>
     </div>
   
-    <div class='border-bottom' id='disccollectionselectdisc'>
+    <div class='border-bottom' id='disccollectionselect'>
       <div class="clearfix small pointer toggle-sibling">
         <div class="py1 contain">
             <a class='icon pin-right py1 dark-link caret-right'>▸</a>
-            <span class='code strong strong truncate'>selectDisc(disc, deselectOthers, triggerEvent)</span>
+            <span class='code strong strong truncate'>select(disc, deselectOthers, triggerEvent)</span>
         </div>
       </div>
       <div class="clearfix display-none toggle-target">
@@ -3209,7 +3209,7 @@ applied for any missing property.</p>
 <p>By default, all currently selected discs are deselected before
 the new selection is applied.</p>
 
-    <div class='pre p1 fill-light mt0'>selectDisc(disc: (<a href="#disc">Disc</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array">Array</a>&#x3C;(<a href="#disc">Disc</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>)>), deselectOthers: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>, triggerEvent: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>): void</div>
+    <div class='pre p1 fill-light mt0'>select(disc: (<a href="#disc">Disc</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Array">Array</a>&#x3C;(<a href="#disc">Disc</a> | <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Number">number</a>)>), deselectOthers: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>, triggerEvent: <a href="https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Boolean">boolean</a>): void</div>
   
   
 

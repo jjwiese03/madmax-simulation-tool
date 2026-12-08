@@ -18,3 +18,65 @@
         <input type="range" min="5" max="1000" value="50" id="ResolutionSlider">
     </div>
 </div>
+
+// export default class MarqueeSelection{
+//     constructor(canvas, eventCanvas, discConfig){
+//         this.start = [0, 0];
+//         this.end = [0, 0];
+//         this.active = false;   // gibt an, ob die Marquee Selection aktiv ist (wird auf false gesetzt, wenn die Maustaste losgelassen wird)
+
+//         this.canvas = canvas;
+//         this.context = canvas.getContext("2d");
+//         this.eventCanvas = eventCanvas;
+//         this.discConfig = discConfig;
+//         this.handleEvents();
+//     }
+//     draw(){
+//         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+//         if (this.active) {
+
+//             this.context.beginPath();
+//             this.context.rect(
+//                 this.start[0],
+//                 this.canvas.height - this.start[1],
+//                 this.end[0]   - this.start[0],
+//                 this.start[1] - this.end[1]
+//             );
+
+//             this.context.strokeStyle = "rgba(39, 51, 161, 0.35)";
+//             this.context.lineWidth   = 0.5;
+//             this.context.fillStyle   = "rgba(145, 163, 209, 0.27)";
+//             this.context.fill();
+//             this.context.stroke();
+//         }
+//     }
+//     handleEvents(){
+//         this.eventCanvas.addEventListener("mousedown", (event) => {
+
+//             if(this.discConfig.onDisc(this.pixel_to_cm(e.clientX, false)) !== null) return; // check if the mouseclick is on a disc, if so, disable the marquee selection
+//             if(event.clientY > this.canvas.height || event.clientY < 0) return; // ignore clicks outside the canvas
+//             this.start = [event.clientX, this.canvas.height - event.clientY];
+//             this.end = [event.clientX, this.canvas.height - event.clientY];
+//             this.active = true;
+//         });
+
+//         this.eventCanvas.addEventListener("mousemove", (event) => {
+//             if(this.active){
+//                 this.end = [event.clientX, this.canvas.height - event.clientY];
+//                 this.draw();
+//             }
+//         });
+
+//         this.eventCanvas.addEventListener("mouseup", () => {
+//             if(this.active){
+//                 this.active = false;
+//                 this.draw();
+//             }
+//         });
+//     }
+//     _selectOverlap(){
+//         // selects all discs that overlap with the marquee selection rectangle
+
+//     }
+// }

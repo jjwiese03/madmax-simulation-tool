@@ -18,47 +18,13 @@
 
 
 import { colors } from "../utils.js";
-import { Disc, DiscCollection } from "./DiscCollection.js";
+import { DiscCollection } from "./DiscCollection.js";
 import { Axis } from "./Axis.js";
 import MarqueeSelection from "./MarqueeSelection.js";
 
 
 // Section Material:
 const mirror_checkbox = document.getElementById("mirror_checkbox");
-const epsilon_input = document.getElementById("eps");
-const tan_delta_input = document.getElementById("tand");
-
-
-// Section Positioning:
-const discNumberString = document.getElementById("discNumberString");
-const counter_field = document.getElementById("disc-number-input");
-const position_input = document.getElementById("position-input");
-const rel_poisition_input = document.getElementById("rel-position-input");
-const width_input = document.getElementById("width-input");
-
-/**
- * Sets the canvas size of the discplot (both the disc canvas and the axis
- * canvas) to the size of its wrapper div. Should be called once on load and
- * again whenever the window is resized.
- *
- * @ignore
- * 
- * @returns {null} Always returns `null`.
- */
-function setCanvasSize() {
-    const discCanvas = document.getElementById("discs");
-    const Parent = discCanvas.parentElement
-
-    discCanvas.width = Parent.clientWidth; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
-    discCanvas.height = Parent.clientHeight; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
-
-    const axisCanvas = document.getElementById("axis");
-    axisCanvas.width = Parent.clientWidth; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
-    axisCanvas.height = Parent.clientHeight; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
-
-    return null;    //returns nothing
-}
-setCanvasSize();
 
 /**
  * Renders and manages the disc plot: draws the axis, the discs, the marquee
@@ -72,19 +38,16 @@ class Plot{
      * @param {HTMLCanvasElement} discCanvas - The canvas the discs are drawn onto.
      * @param {HTMLCanvasElement} axisCanvas - The canvas the axis is drawn onto.
      */
-    constructor(discCanvas, axisCanvas){
-        this.discCanvas = discCanvas;
-        this.axisCanvas = axisCanvas;
-        this.discContext = discCanvas.getContext("2d");
-        this.axisContext = axisCanvas.getContext("2d");
-
+    constructor(discCanvas, axisCanvas, plugins = []){
+        this.init();
+        this.initPlugins(plugins);
+                
         this.discConfig = new DiscCollection();
-
-        this.axis = new Axis();
-
-        this.marqueeSelection = new MarqueeSelection();   // speichert die Koordinaten des Marquee Selection Rechtecks (multiselect)
         
-        this.initParams();
+        this.axis = new Axis(axisCanvas, this.padd);   // zeichnet die Achse auf dem Axis-Canvas
+        
+        // this.marqueeSelection = new MarqueeSelection(marqueeCanvas, this.discCanvas, this.discConfig);   // speichert die Koordinaten des Marquee Selection Rechtecks (multiselect)
+        
     }
 
     /**
@@ -94,18 +57,46 @@ class Plot{
      *
      * @returns {Promise<void>} Resolves once the initial draw has been performed.
      */
-    async initParams(){
-        this.padd = [discCanvas.height * 0.3, innerHeight * 0.05, discCanvas.height * 0.3, innerHeight * 0.05]
+    async init(){
 
+        this.discCanvas = discCanvas;
+        this.axisCanvas = axisCanvas;
+        // this.marqueeCanvas = marqueeCanvas;
+        this.discContext = discCanvas.getContext("2d");
+        this.axisContext = axisCanvas.getContext("2d");
+        // this.marqueeContext = marqueeCanvas.getContext("2d");
+        this.Parent = discCanvas.parentElement
+        
+
+        // align the canvas dimensions with the actual size of the canvas in the layout
+        this.discCanvas.width = this.Parent.clientWidth; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
+        this.discCanvas.height = this.Parent.clientHeight; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
+        
+        this.axisCanvas.width = this.discCanvas.width; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
+        this.axisCanvas.height = this.discCanvas.height; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
+
+        // this.marqueeCanvas.width = this.discCanvas.width; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
+        // this.marqueeCanvas.height = this.discCanvas.height; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
+
+        // Padding bestimmen (oben, rechts, unten, links)
+        this.padd = [this.discCanvas.height * 0.3, innerHeight * 0.05, this.discCanvas.height * 0.3, innerHeight * 0.05]
+
+        // Fonts laden
         await document.fonts.ready;
         this.discContext.font = "15px sans-serif";
         this.axisContext.font = "15px sans-serif";
 
         this.draw(true);
     }
+    initPlugins(plugins){
+        this.plugins = {};   // list of plugins that are registered to the discplot
 
+        plugins.forEach(plugin => {
+            this.addPlugin(plugin)
+        });
+    }
     /**
-     * Draws the plot onto the canvases.
+     * Draws the Elements onto the canvases.
      *
      * When `axis` is `true`, the axis line, ticks, tick labels and axis
      * label are (re-)drawn onto the axis canvas.
@@ -118,45 +109,11 @@ class Plot{
      * @param {boolean} [discs=true] - Whether to (re-)draw the discs.
      * @returns {void}
      */
-    draw(axis = false, discs = true) {
+    draw(axis = false, discs = true){
 
         if (axis) {
             // ── Achse ────────────────────────────────────────────────────────────────
-            this.axisContext.clearRect(0, 0, this.axisCanvas.width, this.axisCanvas.height);
-
-            this.axisContext.beginPath();
-            this.axisContext.strokeStyle = colors.color_dark_gray;
-            this.axisContext.fillStyle   = colors.color_dark_gray;
-            this.axisContext.lineWidth   = 0.5;
-
-            this.axisContext.moveTo(this.padd[3], this.axisCanvas.height - this.padd[2]);
-            this.axisContext.lineTo(this.axisCanvas.width - this.padd[1], this.axisCanvas.height - this.padd[2]);
-
-            this.axis.ticks.forEach(tick => {
-                const x = this.padd[3] + this.cm_to_pixel(tick);
-                const y = this.axisCanvas.height - this.padd[2];
-                this.axisContext.moveTo(x, y);
-                this.axisContext.lineTo(x, y + 8);
-            });
-            this.axisContext.stroke(); // einmal für Achslinie + alle Ticks
-
-            // Tick-Labels
-            this.axisContext.fillStyle = colors.color_dark_gray;
-            this.axisContext.textAlign = "center";
-            this.axis.ticks.forEach(tick => {
-                const x = this.padd[3] + this.cm_to_pixel(tick);
-                this.axisContext.fillText(tick, x, this.axisCanvas.height - this.padd[2] + 25);
-            });
-
-            // Achsbeschriftung
-            this.axisContext.fillText(
-                "Position [" + this.axis.unit + "]",
-                this.padd[3] + (this.axisCanvas.width - this.padd[1] - this.padd[3]) / 2,
-                this.axisCanvas.height - this.padd[2] + this.axisContext.measureText("Position").emHeightAscent * 4.5
-            );
-
-            this.axisContext.stroke();
-            this.axisContext.fill();
+            this.axis.draw();
         }
 
         if (discs) {
@@ -248,22 +205,6 @@ class Plot{
                 prev_disc = disc;
             });
 
-            // ── Marquee-Selektion ─────────────────────────────────────────────────────
-            if (this.marqueeSelection.active) {
-                this.discContext.beginPath();
-                this.discContext.rect(
-                    this.marqueeSelection.start[0] + this.padd[3],
-                    this.discCanvas.height - this.marqueeSelection.start[1] - this.padd[2],
-                    this.marqueeSelection.end[0]   - this.marqueeSelection.start[0],
-                    this.marqueeSelection.start[1] - this.marqueeSelection.end[1]
-                );
-                this.discContext.strokeStyle = "rgba(39, 51, 161, 0.35)";
-                this.discContext.lineWidth   = 0.5;
-                this.discContext.fillStyle   = "rgba(145, 163, 209, 0.27)";
-                this.discContext.fill();
-                this.discContext.stroke();
-            }
-
             // ── Spiegel ───────────────────────────────────────────────────────────────
             if (mirror_checkbox.checked) {
                 this.discContext.beginPath();
@@ -302,8 +243,7 @@ class Plot{
      * @returns {number} The corresponding position in the plot's real-world unit.
      */
     pixel_to_cm(x_pixel, includesPadding = true) {
-        const position = x_pixel - (includesPadding ? 0 : this.padd[3])
-        return (position / (this.axisCanvas.width - this.padd[1] - this.padd[3] - 20)) * this.axis.xmax;
+        return this.axis.pixel_to_cm(x_pixel, includesPadding);
     }
 
     /**
@@ -314,15 +254,43 @@ class Plot{
      * @returns {number} The corresponding pixel offset, truncated to an integer.
      */
     cm_to_pixel(x){
-        return Math.trunc(x*(this.axisCanvas.width-this.padd[1]-this.padd[3]-20)/this.axis.xmax)
+        return this.axis.cm_to_pixel(x);
+    }
+    updatePadding(){
+        let padd = [discCanvas.height * 0.3, innerHeight * 0.05, discCanvas.height * 0.3, innerHeight * 0.05]
+
+        this.padd = padd;
+        this.axis.updatePadding(padd);
+    }
+    addPlugin(plugin){
+        plugin.discplot = this;
+        plugin.eventCatcher = this.discCanvas; // default event element is the disc canvas
+        if (plugin.addWithOwnCanvas) {
+            plugin.canvas = document.createElement("canvas");
+            plugin.canvas.width = this.discCanvas.width;
+            plugin.canvas.height = this.discCanvas.height;
+            plugin.context = plugin.canvas.getContext("2d");
+            this.discCanvas.parentElement.appendChild(plugin.canvas);
+        }
+        else {
+            plugin.canvas = this.discCanvas;
+            plugin.context = this.discContext;
+        }
+        if (plugin.handleEvents) plugin.handleEvents();
+
+        this.plugins[plugin.name] = plugin
     }
 }
 
 
 const discCanvas = document.getElementById("discs");
 const axisCanvas = document.getElementById("axis");
-window.discplot = new Plot(discCanvas, axisCanvas); 
-window.addEventListener("resize", () => {setCanvasSize(); window.discplot.initParams(); window.discplot.draw(true, true);});
+// const marqueeCanvas = document.getElementById("marquee-layer");
+
+const plugin = [new MarqueeSelection()]
+
+window.discplot = new Plot(discCanvas, axisCanvas, plugin); 
+window.addEventListener("resize", () => {setCanvasSize(); window.discplot.updatePadding(); window.discplot.draw(true, true);});
 
 
 export default window.discplot;
