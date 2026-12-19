@@ -9,29 +9,29 @@ const gRef = 1e-15; // Reference coupling from MADMAX Paper
  * First part is dedicated to get time t until axion noise is detected for specific
  * parameters, and calculate minimal axion photon coupling constant for conversion to happen
  **/
-function getNoiseArrays(fMin, fMax, setup, eps, tand, BE, A, TSys, tIntSec, gTarget) {
+function getNoiseArrays(fMin, fMax, setup, eps, tand, nm, BE, A, TSys, tIntSec, gTarget) {
     let gVals = [];
     let timeVals = [];
 
     const BRel = BE / 10.0;
     const ARel = A / 1.0;
 
-    const nSteps = 500;
+    const nSteps = fMax === fMin ? 1 : 500;
     const freqsGHz = [];
     const freqsHz = [];
 
-    for (let i = 0; i <=nSteps; i++) {
-        let fGHz = fMin + (fMax - fMin) * (i / nSteps);
+    for (let i = 0; i <= nSteps; i++) {
+        let fGHz = nSteps === 0 ? fMin : fMin + (fMax - fMin) * (i / nSteps);
         freqsGHz.push(fGHz);
         freqsHz.push(fGHz * 1e9);
     }
 
-    const kwargs = {};
-    if (!isNaN(eps)) {
+    const kwargs = { nm };
+    if (Number.isFinite(eps) && eps > 0) {
         kwargs["eps"] = eps;
     }
 
-    if (!isNaN(tand)) {
+    if (Number.isFinite(tand) && tand >= 0) {
         kwargs["tand"] = tand;
     }
     
@@ -83,8 +83,8 @@ function getNoiseColors() {
 
 
 function makeNoiseChartConfig(data, yLabel, lineColor, c, reverseY = false) {
-    const xS = data.length > 0 ? Math.min(...data.map(d => d.x)) : parseFloat(document.getElementById("fmin")?.value || 20);
-    const xE = data.length > 0 ? Math.max(...data.map(d => d.x)) : parseFloat(document.getElementById("fmax")?.value || 30);
+    const xS = data.length > 0 ? data[0].x : (parseFloat(document.getElementById("fmin")?.value) || 20);
+    const xE = data.length > 0 ? data[data.length - 1].x : (parseFloat(document.getElementById("fmax")?.value) || 30);
 
     return {
         type: "line",
@@ -180,14 +180,18 @@ window.initNoisePlots = function() {
 // Controls and plotting
 window.updateNoisePlots = function() {
     const discCollection = window.discplot ? window.discplot.discConfig : null;
-    if (!discCollection || discCollection.discs.length === 0) {
+    if (!discCollection) {
         return;
     }
 
     const fmin = document.getElementById("fmin") ? parseFloat(document.getElementById("fmin").value) : 20.0;
     const fmax = document.getElementById("fmax") ? parseFloat(document.getElementById("fmax").value) : 30.0;
+    if (!Number.isFinite(fmin) || !Number.isFinite(fmax) || fmax < fmin) return;
+
     const eps = document.getElementById("eps") ? parseFloat(document.getElementById("eps").value) : 24.0;
     const tand = document.getElementById("tand") ? parseFloat(document.getElementById("tand").value) * 1e-6 : 0.0;
+    const mirrorToggle = document.getElementById("mirror_checkbox");
+    const nm = (mirrorToggle && !mirrorToggle.checked) ? 1.0 : 1e15;
 
     const B_e = document.getElementById("noise-bfield") ? parseFloat(document.getElementById("noise-bfield").value) : 10.0;
     const A = document.getElementById("noise-area") ? parseFloat(document.getElementById("noise-area").value) : 1.0;
@@ -195,10 +199,14 @@ window.updateNoisePlots = function() {
     const t_int_days = document.getElementById("noise-time") ? parseFloat(document.getElementById("noise-time").value) : 7.0;
     const gtarget_input = document.getElementById("noise-gtarget") ? parseFloat(document.getElementById("noise-gtarget").value) : 1.0;
 
+    if (![B_e, A, T_sys, t_int_days, gtarget_input].every(v => Number.isFinite(v) && v > 0)) {
+        return;
+    }
+
     const t_int_sec = t_int_days * 24 * 3600;
     const g_target = gtarget_input * 1e-14;
 
-    const {gVals: dataCoupling, timeVals: dataTime} = getNoiseArrays(fmin, fmax, discCollection, eps, tand, B_e, A, T_sys, t_int_sec, g_target);
+    const {gVals: dataCoupling, timeVals: dataTime} = getNoiseArrays(fmin, fmax, discCollection, eps, tand, nm, B_e, A, T_sys, t_int_sec, g_target);
 
     // coupling Plot updates
     if (window.couplingPlot) {

@@ -35,17 +35,22 @@ def transfer_matrix(freqs, distances, thicknesses, eps=24.0, tand=0.0, nm=1e15):
 
     for i in range(2):
         for j in range(2):
-            T[i, j, :] = Gd[i, j]
-            M[i, j, :] = S[i, j]
+            if N == 0:
+                T[i, j, :] = G0[i, j]
+                M[i, j, :] = S0[i, j]
+            else:
+                T[i, j, :] = Gd[i, j]
+                M[i, j, :] = S[i, j]
 
     for i in range(N-1, -1, -1):
         ph_d = -2 * np.pi * freqs * nd * thicknesses[i] / c0
-        pd = np.exp(1j * ph_d)
+        pd1 = np.exp(1j * ph_d)
+        pd2 = np.exp(-1j * ph_d)
 
-        T[0, 0, :] *= pd
-        T[1, 0, :] *= pd
-        T[0, 1, :] *= np.conj(pd)
-        T[1, 1, :] *= np.conj(pd)
+        T[0, 0, :] *= pd1
+        T[1, 0, :] *= pd1
+        T[0, 1, :] *= pd2
+        T[1, 1, :] *= pd2
 
         M = M - np.einsum("ijk, jl->ilk", T, S)
         T = np.einsum("ijk,jl->ilk", T, Gv)
@@ -75,9 +80,9 @@ def transfer_matrix(freqs, distances, thicknesses, eps=24.0, tand=0.0, nm=1e15):
 
     return np.abs(B)**2
 
-def objective_function(distances, freqs, thicknesses, eps=24.0, tand=0.0):
+def objective_function(distances, freqs, thicknesses, eps=24.0, tand=0.0, nm=1e15):
 
-    boost = transfer_matrix(freqs, distances, thicknesses, eps, tand)
+    boost = transfer_matrix(freqs, distances, thicknesses, eps, tand, nm=nm)
     return -np.min(boost)
 
 def Dominiks_annealing_shortened(obj_func, x0, bounds, args, maxiter=100001, rmax=100e-6, T0=100.0, nreset=500, nresetterm=10, progress_callback=None):
@@ -140,7 +145,7 @@ def Dominiks_annealing_shortened(obj_func, x0, bounds, args, maxiter=100001, rma
 
     return xsol, objsol, iter + 1, nfev
 
-def run_optimize(freq_min, freq_max, initial_distances, thicknesses, eps=24.0, tand=0.0, algorithm="Dominik", progress_callback=None):
+def run_optimize(freq_min, freq_max, initial_distances, thicknesses, eps=24.0, tand=0.0, algorithm="Dominik", progress_callback=None, nm=1e15):
     freqs = np.linspace(freq_min, freq_max, 10) # I reduced the range of frequencies according to Dominiks Dragoon.jl
     bounds = [(0.0, 0.02) for _ in initial_distances]
 
@@ -157,7 +162,7 @@ def run_optimize(freq_min, freq_max, initial_distances, thicknesses, eps=24.0, t
         res = differential_evolution(
             objective_function,
             bounds=bounds,
-            args=(freqs, thicknesses, eps, tand),
+            args=(freqs, thicknesses, eps, tand, nm),
             strategy="best1bin",
             maxiter=max_iter_de,
             popsize=10,
@@ -174,7 +179,7 @@ def run_optimize(freq_min, freq_max, initial_distances, thicknesses, eps=24.0, t
             objective_function,
             np.array(initial_distances, dtype=float),
             bounds,
-            args=(freqs, thicknesses, eps, tand),
+            args=(freqs, thicknesses, eps, tand, nm),
             maxiter=100001,
             rmax=100e-6,
             T0=100.0,
@@ -186,8 +191,9 @@ def run_optimize(freq_min, freq_max, initial_distances, thicknesses, eps=24.0, t
 
     freqs_eval = np.linspace(freq_min, freq_max, 100)
 
-    final_boost = transfer_matrix(freqs_eval, final_distances, thicknesses, eps, tand)
-    integral = np.trapezoid(final_boost, freqs_eval)
+    final_boost = transfer_matrix(freqs_eval, final_distances, thicknesses, eps, tand, nm=nm)
+    trapz_fn = getattr(np, "trapezoid", None) or np.trapz
+    integral = trapz_fn(final_boost, freqs_eval)
     avg_boost = integral / (freq_max - freq_min) if (freq_max > freq_min) else 0.0
 
     return {

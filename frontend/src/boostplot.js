@@ -23,7 +23,9 @@ const reflToString = (roundMantissa = 0) => (value) => {
     /**
      * format the reflectivity values in readable string
      */
-    if (value === 1) return '1';
+    if (!Number.isFinite(value)) return '';
+    if (Math.abs(1 - value) < 1e-15) return '1';
+    if (value < 0.9) return Number(value.toPrecision(Math.max(2, roundMantissa + 2))).toString();
 
     const exponent = Math.floor(Math.log10(Math.abs(1 - value)));
     const mantissa = (1 - value) / Math.pow(10, exponent);
@@ -32,8 +34,8 @@ const reflToString = (roundMantissa = 0) => (value) => {
 }
 
 function makeChartConfig(data, yLabel, c) {
-    const xS = Math.min(...data.map(d => d.x));
-    const xE = Math.max(...data.map(d => d.x));
+    const xS = data.length > 0 ? data[0].x : (parseFloat(fminInput?.value) || 20);
+    const xE = data.length > 0 ? data[data.length - 1].x : (parseFloat(fmaxInput?.value) || 30);
     return {
         type: 'line',
         defaults: {font:{family: "sans-serif"}},
@@ -126,15 +128,17 @@ function initPlots() {
 const linspace = (min, max, n) => Array.from({ length: n }, (_, i) => min + (i / (n - 1)) * (max - min));
 
 export default window.updateBoostplot = (discCollection) => {
-    const n = 1000
-    const freq = linspace(parseFloat(fminInput.value), parseFloat(fmaxInput.value), n)
+    const n = 1000;
+    const fmin = parseFloat(fminInput.value);
+    const fmax = parseFloat(fmaxInput.value);
+    if (!Number.isFinite(fmin) || !Number.isFinite(fmax) || fmax < fmin) return;
 
-    if (isNaN(freq[0])) throw new Error("fmin or fmax is missing or invalid!!!");
-    var kwargs = {}
-    const eps = parseFloat(document.getElementById("eps").value)
-    if (!isNaN(eps)) kwargs["eps"] = eps;
-    const tand = parseFloat(document.getElementById("tand").value) * 1e-6
-    if (!isNaN(tand)) {kwargs["tand"] = tand;}
+    const freq = fmin === fmax ? [fmin] : linspace(fmin, fmax, n);
+    const kwargs = {};
+    const eps = parseFloat(document.getElementById("eps").value);
+    if (Number.isFinite(eps) && eps > 0) kwargs["eps"] = eps;
+    const tand = parseFloat(document.getElementById("tand").value) * 1e-6;
+    if (Number.isFinite(tand) && tand >= 0) kwargs["tand"] = tand;
 
     const mirrorToggle = document.getElementById("mirror_checkbox");
     if (mirrorToggle) {

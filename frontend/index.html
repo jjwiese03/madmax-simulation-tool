@@ -7,88 +7,15 @@
 
     <link rel="shortcut icon" href="../assets/favicon.ico" type="image/x-icon">
 
-
-    <script type="module">
-        import confetti from "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.module.mjs";
-
-        // hidden credits
-        const pressed_keys = new Set();
-
-        const div = document.createElement("div")
-
-        const modal = document.createElement("div");
-
-        modal.innerHTML = `
-            <div class="modal-content-addition"
-                style="display: flex; flex-direction: column; background-color: white;
-                        width: 100vw; height: 100vh; align-items: center; justify-content: center;">
-                
-                <h1>Easter Egg</h1>
-
-                <img src="https://www.institut3a.physik.rwth-aachen.de/global/show_picture.asp?id=aaaaaaaadindnlt&w=1200&q=75"
-                    height="40%">
-
-                <span style="font-size: x-small;">thx Dominik</span>
-
-                <span style="margin-top: 10%;">
-                    credits Sim Tool:
-                    Jan Wiesmann (gh: <a href="https://github.com/jjwiese03">jjwiese03</a>),
-                    Kenan Ak (gh: <a href="https://github.com/Keknan">keknan</a>)
-                </span>
-            </div>
-        `;
-
-
-        document.addEventListener("keydown", (event) => {
-            if (pressed_keys.has(event.key)) return ;
-            else pressed_keys.add(event.key);
-            
-            if (pressed_keys.has("j") && pressed_keys.has("k")) {
-
-                // add the newly created element and its content into the DOM
-                document.body.appendChild(modal);
-
-                confetti({
-                    particleCount: 200,
-                    spread: 100,
-                    zIndex: 10000
-                });
-
-            }
-        })
-
-        document.addEventListener("keyup", (event) => {
-            if (document.body.contains(modal) && (event.key == "j" || event.key == "k")) document.body.removeChild(modal);
-
-            pressed_keys.delete(event.key);
-        });
-    </script>
-
-
-    <script>
-        // create a Flag to check if WebChannels are enabled in the browser
-        Object.defineProperty(window, 'WEBCHANNELS_ENABLED', {
-            get() {
-                return (
-                typeof Genie !== "undefined" &&
-                typeof Genie.WebChannels !== "undefined"
-                );
-            },
-            configurable: false
-        });
-    </script>
-
-    <!-- pyodide.js  (Python Code Execution)-->
-    <script src="https://cdn.jsdelivr.net/pyodide/v0.27.0/full/pyodide.js"></script>
-
     <!-- Chart.js -->
-     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 
-    <!-- Plotly.js for Heatmap-->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <!-- Monaco Editor AMD Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" defer></script>
+    <script type="module" src="src/app-init.js"></script>
 
-    <!-- My Worker for optimization-->
-    <script type="module" src="src/Optimizer/optimizer_client.js" defer></script>
+    <!-- Worker client for optimization (lazy-spawns worker on run) -->
+    <script type="module" src="src/Optimizer/optimizer_client.js"></script>
 
     <!-- stylesheets -->
     <link rel="stylesheet" href="style.css">
@@ -97,10 +24,9 @@
     <link rel="stylesheet" href="custom-elements/range-slider/range-slider.css">
     <link rel="stylesheet" href="custom-elements/icon-checkbox/icon-checkbox.css">
 
-
-    <script type="module" src="src/DiscPlot/index.js" defer></script>
+    <script type="module" src="src/DiscPlot/index.js"></script>
     <script src="src/efield.js" defer></script>
-    <script type="module" src="src/noise.js" defer></script>
+    <script type="module" src="src/noise.js"></script>
 </head>
 <body>
     <div class="page-content">
@@ -142,11 +68,11 @@
                             <div class="standard-counter-wrapper">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="#fff" stroke=var(--madmax-yellow) stroke-width="5"><ellipse rx="15" ry="45" cx="65" cy="50"/><ellipse rx="15" ry="45" cx="50" cy="50"/><ellipse rx="15" ry="45" cx="35" cy="50"/></g></svg><div class="standard-counter">
 
-                                    <button id="disc-number-minus" class="standard-counter-btn border-left" onclick="const numberInput = document.getElementById('disc-number-input'); numberInput.value = Math.max(parseInt(numberInput.value) - 1, 0); numberInput.dispatchEvent(new Event('change'));">
-                                        <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 -960 960 960" width="80%" fill="#000000"><path d="M200-440v-80h560v80H200Z"/></svg>
+                                    <button id="disc-number-minus" class="standard-counter-btn border-left">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" width="80%" fill="#000000"><path d="M200-440v-80h560v80H200Z"/></svg>
                                     </button>
                                     <input id="disc-number-input" type="text" class="standard-number-input" style="border-radius: 0; width: 40px; box-shadow: none; border: none;" value="0">
-                                    <button class="standard-counter-btn border-right" onclick="const numberInput = document.getElementById('disc-number-input'); numberInput.value = parseInt(numberInput.value) + 1; numberInput.dispatchEvent(new Event('change'));">
+                                    <button id="disc-number-plus" class="standard-counter-btn border-right">
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" width="80%" fill="#000000"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
                                     </button>
                                 </div>
@@ -176,12 +102,12 @@
 
                                 <div class="input-wrapper">
                                     <h5 style="height: 34px; margin: 0; display: flex; justify-content: center; align-items: center; font-size: small;">&epsilon;</h5>
-                                    <input id="eps"  type="text" name="position" class="standard-number-input" value="24" onchange="window.updateBoostplot(window.discplot.discConfig);">
+                                    <input id="eps" type="text" name="epsilon" class="standard-number-input" value="24">
                                 </div>
 
                                 <div class="input-wrapper">
                                     <h5 style="height: 34px; margin: 0; display: flex; justify-content: center; align-items: center; font-size: small;">tan(δ)e−6</h5>
-                                    <input id="tand" type="text" name="distance" class="standard-number-input" value="6" onchange="window.updateBoostplot(window.discplot.discConfig);">
+                                    <input id="tand" type="text" name="tand" class="standard-number-input" value="6">
                                 </div>
                             </div>
                         </div>
@@ -191,7 +117,7 @@
                                 <h5 style="height: 34px; margin: 0; display: flex; justify-content: center; align-items: center; font-size: small;">Mirror</h5>
                                 <div style="height: 30px; display: flex; justify-items: center; align-items: center;">
                                     <label class="switch">
-                                        <input type="checkbox" id="mirror_checkbox" onchange="if(window.updateBoostplot) window.updateBoostplot(window.discplot.discConfig); if(window.updateEFieldPlot) window.updateEFieldPlot(); if(window.updateNoisePlots) window.updateNoisePlots();" checked>
+                                        <input type="checkbox" id="mirror_checkbox" checked>
                                         <span class="slider"></span>
                                     </label>
                                 </div>
@@ -200,14 +126,14 @@
                             <div style="display: flex; justify-content: center; gap: 20px;">
                                 <div class="input-wrapper" style="font-size: small;">
                                     fmin
-                                    <input id="fmin"  type="text" name="position" class="standard-number-input" value="29.8" onchange="if(this.value > document.getElementById('fmax').value) { this.value = document.getElementById('fmax').value; }; window.updateBoostplot(window.discplot.discConfig);">
+                                    <input id="fmin" type="text" name="fmin" class="standard-number-input" value="29.8">
                                 </div>
 
                                 <h4>-</h4>
 
                                 <div class="input-wrapper" style="font-size: small;">
                                     fmax
-                                    <input id="fmax" type="text" name="distance" class="standard-number-input" value="30" onchange="if(this.value < document.getElementById('fmin').value) { this.value = document.getElementById('fmin').value; }; window.updateBoostplot(window.discplot.discConfig);">
+                                    <input id="fmax" type="text" name="fmax" class="standard-number-input" value="30">
                                 </div>
 
                             </div>
@@ -226,49 +152,12 @@
                             <option value="basics">Basics</option>
                             <option value="animation">Animation</option>
                         </select>
-                        <button type="button" id="load-code" class="standard-button" onclick="const example = document.getElementById('example-code').value; window.editor.setValue(window.CODE_EXAMPLES[example])">Load Code</button>
+                        <button type="button" id="load-code" class="standard-button">Load Code</button>
                     </div>
                     
                     <div id="editor" style="flex: 1; margin: 0 10px 10px 10px;"></div>
-                    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
-                    <script type="module">
-                        require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor/min/vs' } });
-
-                        const savedCode = localStorage.getItem("pythonCode") ?? "";
-
-                        await require(["vs/editor/editor.main"], function () {
-                            window.editor = monaco.editor.create(
-                                document.getElementById("editor"),
-                                {
-                                    value: savedCode,
-                                    language: 'python',
-                                    theme: 'vs',
-                                    minimap: { enabled: false },      // keine Minimap rechts
-                                    lineNumbers: 'on',               // keine Zeilennummern
-                                    folding: true,                   // kein Code-Folding
-                                    lineDecorationsWidth: 0,          // kein linker Rand
-                                    lineNumbersMinChars: 0,
-                                    scrollBeyondLastLine: false,
-                                    fontSize: 12,
-                                    automaticLayout: true,
-                                    // renderLineHighlight: 'none',
-                                    overviewRulerLanes: 0
-                                }
-                            );
-
-                            window.editor.onDidChangeModelContent(() => {
-                                localStorage.setItem(
-                                    "pythonCode",
-                                    window.editor.getValue()
-                                );
-                            });
-
-                            define.amd = false;
-                        });
-
-                    </script>
                     <script type="module" src="src/CodeEditor/pyodide-main.js"></script>
-                    <script src="src/CodeEditor/custom-func.js"></script>
+                    <script src="src/CodeEditor/custom-func.js" defer></script>
                  </div>
 
                 <!-- card 3 -->
@@ -292,7 +181,7 @@
                             </a>
                         </nav>
                     </div>
-                    <div class="tab-window" id="SimpleTabs">
+                    <div class="tab-window" id="AppTabs">
                         <!-- tab: Download -->
                         <div class="tab" style="width: 80%;" id="tab-Download">
                             
@@ -303,10 +192,10 @@
 
                                 <div style="width: 100%; display: flex; margin-top: 10px; flex-shrink: 0;">
                                     <!-- hidden file input -->
-                                    <input type="file" id="file-input" accept=".txt" hidden>
+                                    <input type="file" id="file-input" accept=".txt,.csv,.json" hidden>
 
-                                    <input type="button" id="upload" value="upload file" onclick="document.getElementById('file-input').click()">
-                                    <input type="button" value="clear" style="margin-left: auto; margin-right: 5px;" onclick="document.getElementById('paste-data-input').value=''">
+                                    <input type="button" id="upload" value="upload file">
+                                    <input type="button" id="clear-import" value="clear" style="margin-left: auto; margin-right: 5px;">
                                     <input type="button" id="submit" value="submit">
                                 </div>
 
@@ -331,7 +220,7 @@
                             <div class="modal-content modal-content-addition" style="display: none; width: 30%;" id="file-upload-modal">
                                 <div class="modal-header">
                                     <h3>Load Data</h3>
-                                    <button id="close-modal" class="close-button" onclick="document.getElementById('file-upload-modal').style.display='none'">&times;</button>
+                                    <button id="close-modal" class="close-button">&times;</button>
                                 </div>
                                 
                                 <span id="examine-data" style="display: flex; justify-content: center; margin: 40px 0; width: 80%;"></span>
@@ -339,7 +228,7 @@
                                 <link rel="stylesheet" href="custom-elements/loading-animation/la.css">
 
                                 <div style="display: flex; justify-content: end;">
-                                    <input type="button" class="standard-button" style="margin-right: 10px; background-color: rgb(167, 129, 129);" onclick="document.getElementById('file-upload-modal').style.display = 'none'" value="discard">
+                                    <input type="button" id="discard-import" class="standard-button" style="margin-right: 10px; background-color: rgb(167, 129, 129);" value="discard">
                                     <input type="button" class="standard-button" id="apply" value="apply">
                                 </div>
                             </div>
@@ -408,7 +297,7 @@
                                 </div>
 
                                  <!-- Max Amplitude -->
-                                 <div style="display: none; margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(0, 0, 0, 0, 0.1);">
+                                 <div style="display: none; margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(0, 0, 0, 0.1);">
                                     <div id="max-amplitude-display" style="font-size: small; font-weight: bold; margin-bottom: 12px; color: #333;">
                                        Max Amplitude E / E0: Awaiting info...
                                     </div>
@@ -500,7 +389,6 @@
             <!--display elements on the right side-->
 
             <!-- Boostplot -->
-            <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
             <div id="wrapper-boost" style="width: auto; height: 40%;">
                 <canvas id="boostplot" aria-label="Plot for boostfactor curve"></canvas>
             </div>

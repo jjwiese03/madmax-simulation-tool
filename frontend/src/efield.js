@@ -54,10 +54,10 @@ function multMatVec(M, v) {
 
 //Since transfer_matrix returns the squared boost and reflectivity, we have to calculate r and b again
 //This is transfer_matrix.jl rewritten essentially
-function getRAndB(freq, distances, eps, tand, thicknesses) {
+function getRAndB(freq, distances, eps, tand, thicknesses, nmVal = 1e15) {
     const epsC = new Complex(eps, -tand * eps);
     const nd = csqrtComplex(epsC);
-    const nm = new Complex(1e15, 0);
+    const nm = new Complex(nmVal, 0);
 
     const A = (new Complex(1, 0)).sub((new Complex(1,0).div(epsC)));
     const A0 = (new Complex(1,0)).sub((new Complex(1,0)).div(nm.mul(nm)));
@@ -134,12 +134,13 @@ function getRAndB(freq, distances, eps, tand, thicknesses) {
     return {r: R, b: B, Gd: Gd, Gv: Gv};
 }
 
-function calculateField(isAxion, freq, distances, eps=24.0, tand=0.0, thicknesses = [], dpi = 500) {
+function calculateField(isAxion, freq, distances, eps = 24.0, tand = 0.0, thicknesses = [], dpi = 500, nmVal = 1e15) {
     if (!distances || distances.length === 0) {
         return {z : [], E_re: [], E_im: []};
     }
 
-    const rbData = getRAndB(freq, distances, eps, tand, thicknesses);
+    const safeDpi = Math.max(2, dpi);
+    const rbData = getRAndB(freq, distances, eps, tand, thicknesses, nmVal);
     const R = rbData.r;
     const B = rbData.b;
     const G_d2v = rbData.Gd;
@@ -180,8 +181,8 @@ function calculateField(isAxion, freq, distances, eps=24.0, tand=0.0, thicknesse
         let thick = thicknesses[i];
         let z_next = current_z - thick;
 
-        for (let k = 0; k < dpi; k++) {
-            let z = current_z - k * ((current_z - z_next) / (dpi - 1));
+        for (let k = 0; k < safeDpi; k++) {
+            let z = current_z - k * ((current_z - z_next) / (safeDpi - 1));
             z_vals.push(z);
             let phase = nd.scale((2 * freq * (current_z - z)) / c0);
 
@@ -206,8 +207,8 @@ function calculateField(isAxion, freq, distances, eps=24.0, tand=0.0, thicknesse
         let d = distances[i];
         z_next = current_z - d;
 
-        for (let k = 0; k < dpi; k++) {
-            let z = current_z - k * ((current_z - z_next) / (dpi - 1));
+        for (let k = 0; k < safeDpi; k++) {
+            let z = current_z - k * ((current_z - z_next) / (safeDpi - 1));
             z_vals.push(z);
             let phase = new Complex((2 * freq * (current_z - z)) / c0, 0);
 
@@ -249,9 +250,6 @@ function calculateField(isAxion, freq, distances, eps=24.0, tand=0.0, thicknesse
 }
 
 //Next step is to extract data from the discplot to put it into calculateField and create the canvas
-let defaultFreq = 22.0;
-let isAxionMode = false;
-
 function getCurrentSetup() {
     const arrangement = window.discplot;
     if (!arrangement || !arrangement.discConfig) {
@@ -313,14 +311,32 @@ window.updateEFieldPlot = function() {
 
     const epsInput = document.getElementById("eps");
     const tandInput = document.getElementById("tand");
-    const eps = epsInput ? parseFloat(epsInput.value) : 24.0;
-    const tand = tandInput ? parseFloat(tandInput.value) * 1e-6 : 0.0;
-    const freqHz = defaultFreq * 1e9;
+    const freqInput = document.getElementById("freq-input");
+    const selection = document.getElementById("induction-type");
+    const mirrorToggle = document.getElementById("mirror_checkbox");
 
-    const fieldData = calculateField(isAxionMode, freqHz, setup.distances, eps, tand, setup.thicknesses);
+    const rawEps = epsInput ? parseFloat(epsInput.value) : 24.0;
+    const rawTand = tandInput ? parseFloat(tandInput.value) * 1e-6 : 0.0;
+    const rawFreq = freqInput ? parseFloat(freqInput.value) : 29.9;
+
+    const eps = (Number.isFinite(rawEps) && rawEps > 0) ? rawEps : 24.0;
+    const tand = (Number.isFinite(rawTand) && rawTand >= 0) ? rawTand : 0.0;
+    const freqGHz = (Number.isFinite(rawFreq) && rawFreq > 0) ? rawFreq : 29.9;
+    const isAxionMode = selection ? (selection.value === "WithAxion") : true;
+    const nm = (mirrorToggle && !mirrorToggle.checked) ? 1.0 : 1e15;
+    const freqHz = freqGHz * 1e9;
+
+    const fieldData = calculateField(isAxionMode, freqHz, setup.distances, eps, tand, setup.thicknesses, 500, nm);
 
     const centerY = eCanvas.height - arrangement.padd[2];
-    const maxE = Math.max(...fieldData.E_re.map(Math.abs), ...fieldData.E_im.map(Math.abs), 1);
+    let rawMaxE = 0;
+    for (let i = 0; i < fieldData.E_re.length; i++) {
+        const reAbs = Math.abs(fieldData.E_re[i]);
+        const imAbs = Math.abs(fieldData.E_im[i]);
+        if (reAbs > rawMaxE) rawMaxE = reAbs;
+        if (imAbs > rawMaxE) rawMaxE = imAbs;
+    }
+    const maxE = Math.max(rawMaxE, 1);
     const bodyH = eCanvas.height - arrangement.padd[0] - arrangement.padd[2];
     const scaleY = (bodyH * 0.4) / maxE;
 
@@ -357,7 +373,7 @@ window.updateEFieldPlot = function() {
 
     const maxAmpDisplay = document.getElementById("max-amplitude-display");
     if (maxAmpDisplay) {
-        maxAmpDisplay.textContent = `Max Amplitude |E|/E0: ${maxE.toFixed(2)}`;
+        maxAmpDisplay.textContent = `Max Amplitude |E|/E0: ${rawMaxE.toFixed(2)}`;
     }
 };
 
@@ -366,42 +382,37 @@ document.addEventListener("DOMContentLoaded", () => {
     const slider = document.getElementById("freq-slider");
     const input = document.getElementById("freq-input");
     const selection = document.getElementById("induction-type");
-    const minInput = document.getElementById("slider-min");
-    const maxInput = document.getElementById("slider-max");
+    const minInput = document.getElementById("fmin");
+    const maxInput = document.getElementById("fmax");
 
-    //induction type
     if (selection) {
-        isAxionMode = (selection.value === "WithAxion");
-        selection.addEventListener("change", (e) => {
-            isAxionMode = (e.target.value === "WithAxion");
+        selection.addEventListener("change", () => {
             window.updateEFieldPlot();
         });
     }
 
-    //detect all movwment i wanna sleep
     if (slider && input) {
         slider.addEventListener("input", (e) => {
-            defaultFreq = parseFloat(e.target.value);
-            input.value = defaultFreq;
+            input.value = e.target.value;
             window.updateEFieldPlot();
         });
 
         input.addEventListener("change", (e) => {
-            defaultFreq = parseFloat(e.target.value);
-            slider.value = defaultFreq;
+            slider.value = e.target.value;
             window.updateEFieldPlot();
         });
     }
 
-    //change slider boundaries wheeeeeeee
     if (minInput && slider) {
         minInput.addEventListener("change", (e) => {
-            slider.min = parseFloat(e.target.value);
+            const val = parseFloat(e.target.value);
+            if (Number.isFinite(val)) slider.min = val;
         });
     }
     if (maxInput && slider) {
         maxInput.addEventListener("change", (e) => {
-            slider.max = parseFloat(e.target.value);
+            const val = parseFloat(e.target.value);
+            if (Number.isFinite(val)) slider.max = val;
         });
     }
 
@@ -409,6 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (eFieldToggle) {
         eFieldToggle.addEventListener("change", () => {
             window.updateEFieldPlot();
+            if (window.discplot) window.discplot.draw();
         });
     }
 
@@ -418,5 +430,115 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }, 100);
 });
+
+let plotlyPromise = null;
+
+async function ensurePlotly() {
+    if (typeof window.Plotly !== "undefined") return window.Plotly;
+    if (!plotlyPromise) {
+        plotlyPromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.plot.ly/plotly-2.27.0.min.js";
+            script.onload = () => resolve(window.Plotly);
+            script.onerror = () => {
+                plotlyPromise = null;
+                reject(new Error("Failed to load Plotly.js from CDN"));
+            };
+            document.head.appendChild(script);
+        });
+    }
+    return plotlyPromise;
+}
+
+window.generateHeatmap = async function() {
+    const plotArea = document.getElementById("heatmap-plot-area");
+    const loader = document.getElementById("heatmap-loader");
+    if (!plotArea || !loader) return;
+
+    const setup = getCurrentSetup();
+    if (!setup) {
+        plotArea.style.display = "none";
+        loader.textContent = "Add at least one disc to generate an E-field heatmap.";
+        loader.style.display = "block";
+        return;
+    }
+
+    plotArea.style.display = "none";
+    loader.textContent = "Calculating Matrix...";
+    loader.style.display = "block";
+
+    // Yield so the modal & loader text render before computation
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    try {
+        const Plotly = await ensurePlotly();
+
+        const fminRaw = parseFloat(document.getElementById("fmin")?.value);
+        const fmaxRaw = parseFloat(document.getElementById("fmax")?.value);
+        let fmin = Number.isFinite(fminRaw) ? fminRaw : 29.8;
+        let fmax = Number.isFinite(fmaxRaw) ? fmaxRaw : 30.0;
+        if (fmax <= fmin) {
+            fmin = Math.max(0.1, fmin - 0.1);
+            fmax = fmin + 0.2;
+        }
+
+        const rawEps = parseFloat(document.getElementById("eps")?.value);
+        const rawTand = parseFloat(document.getElementById("tand")?.value) * 1e-6;
+        const eps = (Number.isFinite(rawEps) && rawEps > 0) ? rawEps : 24.0;
+        const tand = (Number.isFinite(rawTand) && rawTand >= 0) ? rawTand : 0.0;
+        const selection = document.getElementById("induction-type");
+        const isAxionMode = selection ? (selection.value === "WithAxion") : true;
+        const mirrorToggle = document.getElementById("mirror_checkbox");
+        const nm = (mirrorToggle && !mirrorToggle.checked) ? 1.0 : 1e15;
+
+        const nFreqs = 80;
+        const heatmapDpi = 80;
+        const freqsGHz = [];
+        const ampRows = [];
+        let zCm = null;
+
+        for (let j = 0; j < nFreqs; j++) {
+            const fGHz = fmin + (j / (nFreqs - 1)) * (fmax - fmin);
+            freqsGHz.push(fGHz);
+
+            const field = calculateField(isAxionMode, fGHz * 1e9, setup.distances, eps, tand, setup.thicknesses, heatmapDpi, nm);
+            if (!zCm) {
+                zCm = field.z.map(z => z * 100.0);
+            }
+
+            const row = new Array(field.z.length);
+            for (let k = 0; k < field.z.length; k++) {
+                row[k] = Math.hypot(field.E_re[k], field.E_im[k]);
+            }
+            ampRows.push(row);
+        }
+
+        loader.style.display = "none";
+        plotArea.style.display = "block";
+
+        await Plotly.react(
+            plotArea,
+            [{
+                z: ampRows,
+                x: zCm,
+                y: freqsGHz,
+                type: "heatmap",
+                colorscale: "Viridis",
+                colorbar: { title: "|E| / E0" }
+            }],
+            {
+                margin: { t: 25, r: 20, b: 50, l: 60 },
+                xaxis: { title: "Position z [cm]" },
+                yaxis: { title: "Frequency [GHz]" }
+            },
+            { responsive: true }
+        );
+    } catch (err) {
+        console.error("Heatmap generation failed:", err);
+        plotArea.style.display = "none";
+        loader.textContent = "Failed to generate heatmap: " + (err?.message || String(err));
+        loader.style.display = "block";
+    }
+};
 
 window.getRAndB = getRAndB;

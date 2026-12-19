@@ -39,49 +39,47 @@ class Plot{
      * @param {HTMLCanvasElement} axisCanvas - The canvas the axis is drawn onto.
      */
     constructor(discCanvas, axisCanvas, plugins = []){
-        this.init();
-        this.initPlugins(plugins);
-                
+        this.discCanvas = discCanvas;
+        this.axisCanvas = axisCanvas;
+        this.discContext = discCanvas.getContext("2d");
+        this.axisContext = axisCanvas.getContext("2d");
+        this.Parent = discCanvas.parentElement;
+
+        this.syncCanvasSize();
+        this.padd = [this.discCanvas.height * 0.3, innerHeight * 0.05, this.discCanvas.height * 0.3, innerHeight * 0.05];
+
         this.discConfig = new DiscCollection();
-        
-        this.axis = new Axis(axisCanvas, this.padd);   // zeichnet die Achse auf dem Axis-Canvas
-        
-        // this.marqueeSelection = new MarqueeSelection(marqueeCanvas, this.discCanvas, this.discConfig);   // speichert die Koordinaten des Marquee Selection Rechtecks (multiselect)
-        
+        this.axis = new Axis(axisCanvas, this.padd);
+
+        this.initPlugins(plugins);
+        this.init();
+    }
+
+    syncCanvasSize(){
+        this.discCanvas.width = this.Parent.clientWidth;
+        this.discCanvas.height = this.Parent.clientHeight;
+        this.axisCanvas.width = this.discCanvas.width;
+        this.axisCanvas.height = this.discCanvas.height;
+
+        if (this.plugins) {
+            Object.values(this.plugins).forEach(plugin => {
+                if (plugin.addWithOwnCanvas && plugin.canvas) {
+                    plugin.canvas.width = this.discCanvas.width;
+                    plugin.canvas.height = this.discCanvas.height;
+                }
+            });
+        }
+
+        this.discContext.font = "15px sans-serif";
+        this.axisContext.font = "15px sans-serif";
     }
 
     /**
-     * Initializes the plot: computes the canvas padding, waits for the
-     * fonts to be ready, sets the canvas font and performs the initial
-     * draw (including the axis).
+     * Initializes the plot: waits for fonts to be ready and performs the initial draw.
      *
      * @returns {Promise<void>} Resolves once the initial draw has been performed.
      */
     async init(){
-
-        this.discCanvas = discCanvas;
-        this.axisCanvas = axisCanvas;
-        // this.marqueeCanvas = marqueeCanvas;
-        this.discContext = discCanvas.getContext("2d");
-        this.axisContext = axisCanvas.getContext("2d");
-        // this.marqueeContext = marqueeCanvas.getContext("2d");
-        this.Parent = discCanvas.parentElement
-        
-
-        // align the canvas dimensions with the actual size of the canvas in the layout
-        this.discCanvas.width = this.Parent.clientWidth; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
-        this.discCanvas.height = this.Parent.clientHeight; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
-        
-        this.axisCanvas.width = this.discCanvas.width; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
-        this.axisCanvas.height = this.discCanvas.height; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
-
-        // this.marqueeCanvas.width = this.discCanvas.width; // passt die Canvas-Breite an die tatsächliche Größe im Layout an
-        // this.marqueeCanvas.height = this.discCanvas.height; // passt die Canvas-Größe an die tatsächliche Größe im Layout an
-
-        // Padding bestimmen (oben, rechts, unten, links)
-        this.padd = [this.discCanvas.height * 0.3, innerHeight * 0.05, this.discCanvas.height * 0.3, innerHeight * 0.05]
-
-        // Fonts laden
         await document.fonts.ready;
         this.discContext.font = "15px sans-serif";
         this.axisContext.font = "15px sans-serif";
@@ -257,7 +255,7 @@ class Plot{
         return this.axis.cm_to_pixel(x);
     }
     updatePadding(){
-        let padd = [discCanvas.height * 0.3, innerHeight * 0.05, discCanvas.height * 0.3, innerHeight * 0.05]
+        let padd = [this.discCanvas.height * 0.3, innerHeight * 0.05, this.discCanvas.height * 0.3, innerHeight * 0.05];
 
         this.padd = padd;
         this.axis.updatePadding(padd);
@@ -269,6 +267,10 @@ class Plot{
             plugin.canvas = document.createElement("canvas");
             plugin.canvas.width = this.discCanvas.width;
             plugin.canvas.height = this.discCanvas.height;
+            plugin.canvas.style.position = "absolute";
+            plugin.canvas.style.top = "0";
+            plugin.canvas.style.left = "0";
+            plugin.canvas.style.pointerEvents = "none";
             plugin.context = plugin.canvas.getContext("2d");
             this.discCanvas.parentElement.appendChild(plugin.canvas);
         }
@@ -278,19 +280,25 @@ class Plot{
         }
         if (plugin.handleEvents) plugin.handleEvents();
 
-        this.plugins[plugin.name] = plugin
+        this.plugins[plugin.name || plugin.constructor.name] = plugin;
     }
 }
 
 
 const discCanvas = document.getElementById("discs");
 const axisCanvas = document.getElementById("axis");
-// const marqueeCanvas = document.getElementById("marquee-layer");
 
-const plugin = [new MarqueeSelection()]
+const plugin = [new MarqueeSelection()];
 
 window.discplot = new Plot(discCanvas, axisCanvas, plugin); 
-window.addEventListener("resize", () => {setCanvasSize(); window.discplot.updatePadding(); window.discplot.draw(true, true);});
+window.addEventListener("resize", () => {
+    window.discplot.syncCanvasSize();
+    window.discplot.updatePadding();
+    window.discplot.draw(true, true);
+    if (typeof window.updateEFieldPlot === "function") {
+        window.updateEFieldPlot();
+    }
+});
 
 
 export default window.discplot;

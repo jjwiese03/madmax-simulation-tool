@@ -20,9 +20,11 @@ import { transfer_matrix } from "../transfer_matrix.js";
 let eFieldTimeout = null;
 function throttledUpdateEField() {
     if (window.updateEFieldPlot) {
+        if (eFieldTimeout !== null) clearTimeout(eFieldTimeout);
         eFieldTimeout = setTimeout(() => {
+            eFieldTimeout = null;
             window.updateEFieldPlot();
-        }, 50);
+        }, 40);
     }
 }
 
@@ -105,42 +107,6 @@ let compilationStatus = true;
 
 
 document.addEventListener("DOMContentLoaded", () => {
-
-    const slider = document.getElementById("freq-slider");
-    const input = document.getElementById("freq-input");
-    const selection = document.getElementById("induction-type");
-    const fminGlobal = document.getElementById("fmin");
-    const fmaxGlobal = document.getElementById("fmax");
-    const eFieldToggle = document.getElementById("efield-toggle-switch");
-
-    if (selection) {
-        selection.addEventListener("change", () => {
-            if (typeof window.updateEFieldPlot === "function") window.updateEFieldPlot();
-        });
-    }
-
-    if (slider && input) {
-        slider.addEventListener("input", (e) => {
-            input.value = e.target.value;
-            if (typeof window.updateEFieldPlot === "function") window.updateEFieldPlot();
-        });
-
-        input.addEventListener("change", (e) => {
-            slider.value = e.target.value;
-            if (typeof window.updateEFieldPlot === "function") window.updateEFieldPlot();
-        });
-    }
-
-    if (fminGlobal && slider) fminGlobal.addEventListener("change", (e) => slider.min = parseFloat(e.target.value));
-    if (fmaxGlobal && slider) fmaxGlobal.addEventListener("change", (e) => slider.max = parseFloat(e.target.value));
-
-    if (eFieldToggle) {
-        eFieldToggle.addEventListener("change", () => {
-            if (typeof window.updateEFieldPlot === "function") window.updateEFieldPlot();
-            if (window.discplot) window.discplot.draw();
-        });
-    }
-
     const visTabLink = document.querySelector('a[href="#tab-Visualisation"]');
     if (visTabLink) {
         visTabLink.addEventListener("click", () => {
@@ -149,10 +115,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }, 10);
         });
     }
-
-    setTimeout(() => {
-        if (typeof window.updateEFieldPlot === "function") window.updateEFieldPlot();
-    }, 100);
 
     if (typeof window.initNoisePlots === "function") {
         window.initNoisePlots();
@@ -248,11 +210,11 @@ window.discplot.adjustAxisOnDemand = function() {
     }
 };
 
-const discCanvas = document.getElementById("discs");
-
-if (discCanvas) {
-    discCanvas.addEventListener("mouseup", window.discplot.adjustAxisOnDemand);
-}
+window.addEventListener("mouseup", () => {
+    if (window.discplot && window.discplot.adjustAxisOnDemand) {
+        window.discplot.adjustAxisOnDemand();
+    }
+});
 
 if (position_input) {
     position_input.addEventListener("change", window.discplot.adjustAxisOnDemand);

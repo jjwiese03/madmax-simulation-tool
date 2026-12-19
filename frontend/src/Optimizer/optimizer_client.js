@@ -1,41 +1,65 @@
-let optWorker;
+let optWorker = null;
 let isOptimizing = false;
 let latestPositions = null;
 const startBtn = document.getElementById("opt-start-btn");
 const statusDisplay = document.getElementById("opt-status-display");
 
-function initWorker() {
+function renderStatus(headlineText, headlineColor, detailText = "") {
+    statusDisplay.style.color = "";
+    statusDisplay.textContent = "";
+
+    const headSpan = document.createElement("span");
+    headSpan.style.color = headlineColor;
+    headSpan.textContent = headlineText;
+    statusDisplay.appendChild(headSpan);
+
+    if (detailText) {
+        statusDisplay.appendChild(document.createElement("br"));
+        const detailSpan = document.createElement("span");
+        detailSpan.style.fontWeight = "normal";
+        detailSpan.style.fontSize = "11px";
+        detailSpan.textContent = detailText;
+        statusDisplay.appendChild(detailSpan);
+    }
+}
+
+function applyPositionsAndRedraw(positionsMeters) {
+    const discs = window.discplot?.discConfig?.discs;
+    if (!discs || discs.length !== positionsMeters.length) return;
+
+    for (let i = 0; i < discs.length; i++) {
+        discs[i].position = positionsMeters[i] * 100.0;
+    }
+
+    if (window.discplot.adjustAxisOnDemand) window.discplot.adjustAxisOnDemand();
+    window.discplot.draw(true, true);
+    if (window.updateBoostplot) window.updateBoostplot(window.discplot.discConfig);
+    if (window.updateEFieldPlot) window.updateEFieldPlot();
+    if (window.updateNoisePlots) window.updateNoisePlots();
+}
+
+function ensureWorker() {
+    if (optWorker) return optWorker;
+
     optWorker = new Worker("src/Optimizer/worker.js");
     
     optWorker.onmessage = (event) => {
         if (event.data.status === "progress") {
             latestPositions = event.data.best_positions;
 
-            const discs = window.discplot.discConfig.discs;
-            for (let i = 0; i < discs.length; i++) {
-                discs[i].position = event.data.current_positions[i] * 100.0;
-            }
-
             requestAnimationFrame(() => {
-                if (window.discplot.adjustAxisOnDemand) window.discplot.adjustAxisOnDemand();
-                window.discplot.draw(true, true);
-                if (window.updateBoostplot) window.updateBoostplot(window.discplot.discConfig);
-                if (window.updateEFieldPlot) window.updateEFieldPlot();
+                applyPositionsAndRedraw(event.data.current_positions);
             });
             
             const percent = Math.round((event.data.current / event.data.max) * 100);
-            let stuckHtml = "";
+            let detail = `Progress: ${percent}% (${event.data.current}/${event.data.max})`;
             
             if (event.data.stuck_max > 0) {
                 const stuckPercent = Math.round((event.data.stuck_current / event.data.stuck_max) * 100);
-                stuckHtml = ` | Stuck: <b>${stuckPercent}%</b> (${event.data.stuck_current}/${event.data.stuck_max})`;
+                detail += ` | Stuck: ${stuckPercent}% (${event.data.stuck_current}/${event.data.stuck_max})`;
             }
 
-            statusDisplay.innerHTML = `
-                <span style="color: #333;">Running 三三ᕕ( ᐛ )ᕗ</span><br>
-                <span style="font-weight: normal; font-size: 11px;">
-                    Progress: <b>${percent}%</b> (${event.data.current}/${event.data.max})${stuckHtml}
-                </span>`;
+            renderStatus("Running 三三ᕕ( ᐛ )ᕗ", "#333", detail);
             return;
         }
 
@@ -45,72 +69,56 @@ function initWorker() {
             
             const positions_m = event.data.positions;
             const metrics = event.data.metrics;
-            const discs = window.discplot.discConfig.discs;
+            applyPositionsAndRedraw(positions_m);
 
-            for (let i = 0; i < discs.length; i++) {
-                discs[i].position = positions_m[i] * 100.0;
-            }
-
-            if (window.discplot.adjustAxisOnDemand) window.discplot.adjustAxisOnDemand();
-            window.discplot.draw(true, true);
-            if (window.updateBoostplot) window.updateBoostplot(window.discplot.discConfig);
-            if (window.updateEFieldPlot) window.updateEFieldPlot();
-
-            statusDisplay.innerHTML = `
-                <span style="color: green;">Complete ᕙ(  •̀ ᗜ •́  )ᕗ: ${metrics.message}</span><br>
-                <span style="font-weight: normal; font-size: 11px;"> 
-                    Avg Boost: <b>${metrics.avg_boost.toFixed(2)}</b> |
-                    Iterations: <b>${metrics.nit}</b> | 
-                    Evaluations: <b>${metrics.nfev}</b>
-                </span>
-            `;
+            const detail = `Avg Boost: ${metrics.avg_boost.toFixed(2)} | Iterations: ${metrics.nit} | Evaluations: ${metrics.nfev}`;
+            renderStatus(`Complete ᕙ(  •̀ ᗜ •́  )ᕗ: ${metrics.message}`, "green", detail);
         } else if (event.data.status === "error") {
             isOptimizing = false;
             startBtn.textContent = "Run Optimization";
-            statusDisplay.textContent = "Error: " + event.data.message;
-            statusDisplay.style.color = "red";
+            renderStatus("Error: " + event.data.message, "red");
             console.error(event.data.message);
         }
     };
-}
 
-initWorker();
+    optWorker.onerror = (err) => {
+        isOptimizing = false;
+        startBtn.textContent = "Run Optimization";
+        renderStatus("Worker error: " + (err.message || "Failed to initialize optimizer"), "red");
+        optWorker.terminate();
+        optWorker = null;
+    };
+
+    return optWorker;
+}
 
 startBtn.addEventListener("click", () => {
     if (isOptimizing) {
-        optWorker.terminate();
+        if (optWorker) {
+            optWorker.terminate();
+            optWorker = null;
+        }
         isOptimizing = false;
         startBtn.textContent = "Run Optimization";
-        statusDisplay.innerHTML = `
-           <span style="color: rgba(255, 210, 64, 0.8);">Interrupted ( ꩜ ᯅ ꩜;)⁭</span><br>
-           <span style="font-weight: normal; font-size: 11px;">
-                Showing best intermediate result.
-           </span>
-        `;
+        renderStatus("Interrupted ( ꩜ ᯅ ꩜;)⁭", "rgba(210, 150, 0, 0.95)", "Showing best intermediate result.");
 
         if (latestPositions) {
-            const discs = window.discplot?.discConfig?.discs;
-            if (discs) {
-                for (let i = 0; i < discs.length; i++) {
-                    discs[i].position = latestPositions[i] * 100.0;
-                }
-                if (window.discplot.adjustAxisOnDemand) window.discplot.adjustAxisOnDemand();
-                window.discplot.draw(true, true);
-                if (window.updateBoostplot) window.updateBoostplot(window.discplot.discConfig);
-                if (window.updateEFieldPlot) window.updateEFieldPlot();
-            }
+            applyPositionsAndRedraw(latestPositions);
         }
-
-        initWorker();
         return;
     }
 
-
     const discs = window.discplot?.discConfig?.discs;
 
-    if (!discs || discs.length ===0) {
-        statusDisplay.textContent = "( ͡• _•) where are the discs?"
-        statusDisplay.style.color = "red";
+    if (!discs || discs.length === 0) {
+        renderStatus("( ͡• _•) where are the discs?", "red");
+        return;
+    }
+
+    const fminInput = parseFloat(document.getElementById("opt-fmin").value);
+    const fmaxInput = parseFloat(document.getElementById("opt-fmax").value);
+    if (!Number.isFinite(fminInput) || !Number.isFinite(fmaxInput) || fminInput <= 0 || fmaxInput < fminInput) {
+        renderStatus("Invalid frequency range (check f_min and f_max).", "red");
         return;
     }
 
@@ -118,43 +126,49 @@ startBtn.addEventListener("click", () => {
     latestPositions = null;
     startBtn.textContent = "Stop Optimization";
 
-    statusDisplay.style.color = "";
-    
-    statusDisplay.innerHTML = `
-        <span style="color: #333;">Running 三三ᕕ( ᐛ )ᕗ</span><br>
-        <span style="font-weight: normal; font-size: 11px;">Starting up...</span>`;
+    const isFirstLoad = !optWorker;
+    const worker = ensureWorker();
+    renderStatus(
+        "Running 三三ᕕ( ᐛ )ᕗ",
+        "#333",
+        isFirstLoad ? "Loading Python & SciPy runtime..." : "Starting up..."
+    );
 
-    const fminInput = parseFloat(document.getElementById('opt-fmin').value);
-    const fmaxInput = parseFloat(document.getElementById('opt-fmax').value);
     const freq_min = fminInput * 1e9;
     const freq_max = fmaxInput * 1e9;
     const algorithm = document.getElementById("opt-algorithm").value;
 
-    const eps = parseFloat(document.getElementById("eps").value) || 24.0;
-    const tand = (parseFloat(document.getElementById("tand").value) || 0.0) * 1e-6; 
+    const rawEps = parseFloat(document.getElementById("eps").value);
+    const rawTand = parseFloat(document.getElementById("tand").value);
+    const eps = (Number.isFinite(rawEps) && rawEps > 0) ? rawEps : 24.0;
+    const tand = ((Number.isFinite(rawTand) && rawTand >= 0) ? rawTand : 0.0) * 1e-6;
+    const mirrorToggle = document.getElementById("mirror_checkbox");
+    const nm = (mirrorToggle && !mirrorToggle.checked) ? 1.0 : 1e15;
 
+    const sortedDiscs = [...discs].sort((a, b) => a.position - b.position);
     const distances = [];
     const thicknesses = [];
     let currentPosCm = 0.0;
 
-    for (let i = 0; i < discs.length; i++) {
-        let discPos = discs[i].position;
-        let widthCm = discs[i].width;
+    for (let i = 0; i < sortedDiscs.length; i++) {
+        const discPos = sortedDiscs[i].position;
+        const widthCm = sortedDiscs[i].width;
 
-        let dist_m = Math.max(0, (discPos - currentPosCm) / 100.0);
+        const dist_m = Math.max(0, (discPos - currentPosCm) / 100.0);
         distances.push(dist_m);
         thicknesses.push(widthCm / 100.0);
 
         currentPosCm = discPos + widthCm;
     }
 
-    optWorker.postMessage({
-        freq_min: freq_min,
-        freq_max: freq_max,
-        distances: distances,
-        thicknesses: thicknesses,
-        eps: eps,
-        tand: tand,
-        algorithm: algorithm
+    worker.postMessage({
+        freq_min,
+        freq_max,
+        distances,
+        thicknesses,
+        eps,
+        tand,
+        nm,
+        algorithm
     });
 });

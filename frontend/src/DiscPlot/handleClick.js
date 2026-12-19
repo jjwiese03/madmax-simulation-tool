@@ -19,20 +19,33 @@ import discplot from "./discplot.js"
 // Handler als echte Closure mit disc im Scope
 let mouseMoveHandler = null;
 
+function getCanvasX(event) {
+    const rect = discplot.discCanvas.getBoundingClientRect();
+    return event.clientX - rect.left;
+}
+
+function getCanvasY(event) {
+    const rect = discplot.discCanvas.getBoundingClientRect();
+    return event.clientY - rect.top;
+}
+
 const handleMouseMove = (discs, offsets) => (event) => {
+    const xCm = discplot.pixel_to_cm(getCanvasX(event), false);
     for (let i = 0; i < discs.length; i++) {
-        discs[i].move(discplot.pixel_to_cm(event.clientX) - offsets[i], false, discplot.axis.xmax, true);
+        discplot.discConfig.moveDiscs(discs[i], xCm - offsets[i], false, discplot.axis.xmax, true);
     }
 };
 
 discplot.discCanvas.addEventListener("mousedown", (event) => {
-    if(event.clientY > discplot.discCanvas.height || event.clientY < 0) return; // ignore clicks outside the canvas
-    const X = discplot.pixel_to_cm(event.clientX, false);
+    const canvasY = getCanvasY(event);
+    if (canvasY > discplot.discCanvas.height || canvasY < 0) return; // ignore clicks outside the canvas
+    const X = discplot.pixel_to_cm(getCanvasX(event), false);
     const disc = discplot.discConfig.onDisc(X);
 
     if (disc != null) {
         if (event.button === 0) {
-            disc.select(!(event.ctrlKey || window.discplot.discConfig.discs.length > 1));
+            const keepMultiSelection = event.ctrlKey || (disc.selected && discplot.discConfig.selectedDiscs.length > 1);
+            disc.select(!keepMultiSelection);
         }
         else if (event.button === 2 && event.ctrlKey) {
             if (disc.selected) {
@@ -45,22 +58,19 @@ discplot.discCanvas.addEventListener("mousedown", (event) => {
         }
 
         // Alten Listener entfernen, falls noch aktiv
-        if (mouseMoveHandler) discplot.discCanvas.removeEventListener("mousemove", mouseMoveHandler);
-  
+        if (mouseMoveHandler) window.removeEventListener("mousemove", mouseMoveHandler);
 
         // Neue Closure mit aktuellem disc erstellen und speichern
-        const offsets = discplot.discConfig.selectedDiscs.map(d => discplot.pixel_to_cm(event.clientX) - d.position);
+        const offsets = discplot.discConfig.selectedDiscs.map(d => X - d.position);
         mouseMoveHandler = handleMouseMove(discplot.discConfig.selectedDiscs, offsets);
-        discplot.discCanvas.addEventListener("mousemove", mouseMoveHandler);
+        window.addEventListener("mousemove", mouseMoveHandler);
     }
     else discplot.discConfig.clearSelection();
-
-    return;
 });
 
-discplot.discCanvas.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", () => {
     if (mouseMoveHandler) {
-        discplot.discCanvas.removeEventListener("mousemove", mouseMoveHandler);
+        window.removeEventListener("mousemove", mouseMoveHandler);
         mouseMoveHandler = null;
     }
 });

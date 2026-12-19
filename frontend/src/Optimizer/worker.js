@@ -10,7 +10,7 @@ let pyodideReadyPromise = (async () => {
 })();
 
 self.onmessage = async (event) => {
-    const { freq_min, freq_max, distances, thicknesses, eps, tand, algorithm } = event.data;
+    const { freq_min, freq_max, distances, thicknesses, eps, tand, nm = 1e15, algorithm } = event.data;
 
     try {
         await pyodideReadyPromise;
@@ -44,7 +44,7 @@ self.onmessage = async (event) => {
             });
         };
             
-        const pyResult = run_optimization(freq_min, freq_max, distances, thicknesses, eps, tand, algorithm, progressCallback);
+        const pyResult = run_optimization(freq_min, freq_max, distances, thicknesses, eps, tand, algorithm, progressCallback, nm);
 
         const result = pyResult.toJs({dict_converter: Object.fromEntries });
         pyResult.destroy();

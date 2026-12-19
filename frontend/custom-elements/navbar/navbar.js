@@ -5,7 +5,8 @@ navbars.forEach((navbar) => {
   const tabs = [...links].map(link => document.getElementById(link.href.split("#")[1]));
 
   links.forEach((link) => {
-    link.addEventListener("click", () => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
       // deactivate all links in this navbar
       links.forEach((l) => l.classList.remove("active"));
       // activate the clicked link

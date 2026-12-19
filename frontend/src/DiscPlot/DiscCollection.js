@@ -78,7 +78,12 @@ export class Disc {
     }
 
     get properties() {
-        return 
+        return {
+            position: this.position,
+            width: this.width,
+            epsilon: this.epsilon,
+            selected: this.selected
+        };
     }
 
     /**
@@ -195,11 +200,8 @@ export class DiscCollection {
             event.forEach(e => this.on(e, callback));
             return;
         }
-        else {
-            if (!this.#listeners[event]) this.#listeners[event] = [];
-            this.#listeners[event].push(callback.bind(this));
-            return;
-        }
+        if (!this.#listeners[event]) this.#listeners[event] = [];
+        this.#listeners[event].push(callback);
     }
 
     /**
@@ -239,9 +241,7 @@ export class DiscCollection {
             event.forEach(e => this.emit(e, data));
             return;
         }
-        else {
-            this.#listeners[event]?.forEach(cb => cb(data));
-        }
+        this.#listeners[event]?.forEach(cb => cb.call(this, data));
     }
 
     /**
@@ -293,15 +293,14 @@ export class DiscCollection {
     /**
      * The last currently selected disc in the collection, in index order.
      *
-     * @type {Disc}
+     * @type {Disc|undefined}
      * @readonly
      */
     get lastSelectedDisc(){
-        let canidate = this.discs.firstDisc
-        for (let disc of this.discs) {
-            if (disc.selected) canidate = disc;
+        for (let i = this.discs.length - 1; i >= 0; i--) {
+            if (this.discs[i].selected) return this.discs[i];
         }
-        return disc;
+        return undefined;
     }
 
     /**
@@ -399,8 +398,11 @@ export class DiscCollection {
      * @returns {number|null} The index of the disc, or `null` if it is not part of the collection.
      */
     indexOf(disc){
-        const binSearchResult = this.binSearch(disc.position);
-        return (this.discs[binSearchResult] === disc) ? binSearchResult : null;
+        if (disc && Number.isInteger(disc.index) && this.discs[disc.index] === disc) {
+            return disc.index;
+        }
+        const idx = this.discs.indexOf(disc);
+        return idx !== -1 ? idx : null;
     }
 
     /**
@@ -459,19 +461,28 @@ export class DiscCollection {
      * @returns {void}
      */
     deleteDisc(disc, triggerEvent = true){
-
-        if (disc instanceof Array){
-            disc.forEach(d => this.deleteDisc(d));
+        if (Array.isArray(disc)) {
+            const targets = disc
+                .map(d => (d instanceof Disc ? d : this.discs[d]))
+                .filter(Boolean);
+            targets.forEach(d => this.deleteDisc(d, false));
+            if (triggerEvent && targets.length > 0) this.emit("disc:removed");
         }
         else {
-            const index = disc instanceof Disc ? this.indexOf(disc) : disc; // erlaubt die Übergabe eines Index statt eines Disc-Objekts
+            const index = disc instanceof Disc ? this.indexOf(disc) : disc;
 
-            if (index >= 0 && index < this.discs.length) {
+            if (index !== null && index >= 0 && index < this.discs.length) {
+                const wasSelected = this.discs[index].selected;
                 this.discs.splice(index, 1);
-                this.updateIndicies(index - 1, index);
-                if (triggerEvent) this.emit("disc:removed");
+                this.updateIndicies(index);
+                if (triggerEvent) {
+                    this.emit("disc:removed");
+                    if (wasSelected) this.emit("disc:selected", this.selectedDiscs);
+                }
             }
-            else {            throw new Error("Disc not found in configuration: " + disc);        }
+            else {
+                throw new Error("Disc not found in configuration: " + disc);
+            }
         }
     }
 
@@ -482,10 +493,13 @@ export class DiscCollection {
      * @returns {void}
      */
     deleteDiscs(n=1){
-        for (let i = 0; i<n; i++) {
-            this.deleteDisc(this.discs.length - 1)
-        }
+        const count = Math.min(Math.max(0, Math.trunc(n)), this.discs.length);
+        if (count === 0) return;
+        const removed = this.discs.splice(this.discs.length - count, count);
         this.emit("disc:removed", {});
+        if (removed.some(d => d.selected)) {
+            this.emit("disc:selected", this.selectedDiscs);
+        }
     }
 
     /**
@@ -494,8 +508,13 @@ export class DiscCollection {
      * @returns {void}
      */
     deleteSelectedDiscs(){
+        const prevLen = this.discs.length;
         this.discs = this.discs.filter(disc => !disc.selected);
-        this.emit("disc:removed", {});
+        if (this.discs.length !== prevLen) {
+            this.updateIndicies(0);
+            this.emit("disc:removed", {});
+            this.emit("disc:selected", []);
+        }
     }
 
     /**
@@ -539,8 +558,8 @@ export class DiscCollection {
         }
 
         // determine its index
-        const index = this.positionNeighbour(disc.position, "right");
-        disc.index = (index == null) ? this.length : index;
+        const neighbour = this.positionNeighbour(disc.position, "right");
+        disc.index = (neighbour == null) ? this.length : neighbour.index;
 
         if (disc instanceof Disc) {
             if (this.discs.includes(disc)) {
@@ -564,31 +583,40 @@ export class DiscCollection {
      * @returns {void}
      */
     addDiscs(n=1){
-        for (let i = 1; i < n; i++){
+        const count = Math.trunc(n);
+        if (count <= 0) return;
+        for (let i = 1; i < count; i++){
             this.addDisc(null, false);
         }
         this.addDisc(null, true);
     }
     /**
-     * doc: TODO
+     * Adds multiple discs from arrays of positions, widths, and epsilons.
      * 
      * @param {Array} pos 
-     * @param {Array} width 
+     * @param {Array|Number} width 
      * @param {Array|Number} eps 
-     * @param {Bool} relativePositions 
+     * @param {boolean} relativePositions 
+     * @param {boolean} clearDiscs 
      */
-    addMultipleDiscs(pos, width, eps = 24, relativePositions = false, clearDiscs = true){
-        if (clearDiscs) {this.clear()};
+    addMultipleDiscs(pos, width = [], eps = 24, relativePositions = false, clearDiscs = true){
+        if (clearDiscs) {this.clear();}
         
+        const positions = [...pos];
         if (relativePositions) {
-            for(let i = 1; i<pos.length; i++) pos[i] += pos[i-1];
+            for (let i = 1; i < positions.length; i++) {
+                const prevWidth = (Array.isArray(width) && width[i - 1] != null) ? width[i - 1] : 0.1;
+                positions[i] += positions[i - 1] + prevWidth;
+            }
         }
 
-        pos.forEach((element, i) => {
-            var disc = { position: element, width: width[i], epsilon: Array.isArray(eps) ? eps[i] : eps, selected: false }
-            this.addDisc(disc)
-        })
-        
+        positions.forEach((element, i) => {
+            if (!Number.isFinite(element)) return;
+            const w = (Array.isArray(width) && Number.isFinite(width[i])) ? width[i] : (Number.isFinite(width) ? width : 0.1);
+            const e = (Array.isArray(eps) && Number.isFinite(eps[i])) ? eps[i] : (Number.isFinite(eps) ? eps : 24);
+            const disc = { position: element, width: w, epsilon: e, selected: false };
+            this.addDisc(disc, false);
+        });
     }
 
     /**
@@ -651,7 +679,8 @@ export class DiscCollection {
      */
     clear(){
         this.discs = [];
-        this.emit("disc:removed", {})
+        this.emit("disc:removed", {});
+        this.emit("disc:selected", []);
     }
 
     /**
@@ -665,55 +694,65 @@ export class DiscCollection {
      * @returns {void}
      */
     moveDiscs(discs, value, dx = false, maxPosition = null, errorCorrection = true){
-        if (discs instanceof Disc) {discs = [discs]}
+        if (this.discs.length === 0) return;
+        if (discs instanceof Disc) {discs = [discs];}
         else if (typeof discs === "function") {
             discs = this.discs.filter(discs);
         }
+        if (!Array.isArray(discs) || discs.length === 0) return;
 
         discs.forEach((disc, index) => {
+            const targetVal = Array.isArray(value) ? value[index] : value;
+            if (!Number.isFinite(targetVal)) return;
+
             // change position
             if (dx) {
-                disc.position += value;
+                disc.position += targetVal;
             }
             else {
-                disc.position = value;
+                disc.position = targetVal;
             }
             
-            if(errorCorrection){
-                // disc cascade to the left
-                while(disc.after != null && disc.rightEdge > disc.after.position) {
-                    disc.after.position = disc.rightEdge;
-                    disc = disc.after;
+            if (errorCorrection) {
+                // disc cascade to the right
+                let cur = disc;
+                while (cur.after != null && cur.rightEdge > cur.after.position) {
+                    cur.after.position = cur.rightEdge;
+                    cur = cur.after;
                 }
 
-                // disc cascade to the right
-                while(disc.before != null && disc.before.rightEdge > disc.position) {
-                    disc.before.position = disc.position - disc.before.width;
-                    disc = disc.before;
+                // disc cascade to the left
+                cur = disc;
+                while (cur.before != null && cur.before.rightEdge > cur.position) {
+                    cur.before.position = cur.position - cur.before.width;
+                    cur = cur.before;
                 }
             }
-            
-        })
+        });
+
+        if (!errorCorrection) {
+            this.discs.sort((a, b) => a.position - b.position);
+            this.updateIndicies(0);
+        }
 
         // correct the borders
-        if (errorCorrection){
+        if (errorCorrection) {
             // correct maxPosition
-            if (maxPosition != null && this.lastDisc.rightEdge >= this.maxPosition ){
-                this.moveDiscs(this.lastDisc, this.maxPosition - this.lastDisc.width)
+            if (maxPosition != null && this.lastDisc && this.lastDisc.rightEdge > maxPosition) {
+                this.moveDiscs(this.lastDisc, maxPosition - this.lastDisc.width, false, null, true);
             }
 
             // correct negative positions
-            if (this.firstDisc.position < 0) {
-                this.moveDiscs(this.firstDisc, 0)
+            if (this.firstDisc && this.firstDisc.position < 0) {
+                this.moveDiscs(this.firstDisc, 0, false, null, true);
             }
         }
         
-        this.emit("disc:position")
+        this.emit("disc:position");
     }
 
     /**
-     * Changes one or more properties on the given disc(s). Existing values
-     * are not overwritten: a property is only set if it is currently falsy.
+     * Changes one or more properties on the given disc(s).
      *
      * @param {Disc|Disc[]} discs - The disc(s) whose properties should be changed.
      * @param {Object} properties - Key/value pairs of properties to set.
@@ -721,21 +760,29 @@ export class DiscCollection {
      * @returns {void}
      */
     changeDiscProperty(discs, properties, triggerEvent = true){
-        if(Array.isArray(discs)) {discs.forEach((disc) => this.changeDiscProperty(disc, properties, triggerEvent))}
-        else{
-                console.log("key: ", Object.entries(properties))
-
+        if (Array.isArray(discs)) {
+            discs.forEach((disc) => this.changeDiscProperty(disc, properties, false));
+            if (triggerEvent && discs.length > 0) this.emit("disc:property");
+        }
+        else if (discs && properties && typeof properties === "object") {
+            let positionChanged = false;
             for (const [key, value] of Object.entries(properties)) {
-                console.log("key: ", key in discs)
-
-                if(!(key in discs)) continue;
-                
+                if (!(key in discs)) continue;
+                if ((key === "width" || key === "epsilon") && (!Number.isFinite(value) || value <= 0)) continue;
+                if (key === "position") {
+                    if (!Number.isFinite(value) || value < 0) continue;
+                    positionChanged = true;
+                }
                 discs[key] = value;
             }
 
-            if(triggerEvent) this.emit("disc:property");
+            if (positionChanged) {
+                this.discs.sort((a, b) => a.position - b.position);
+                this.updateIndicies(0);
+            }
+
+            if (triggerEvent) this.emit("disc:property");
         }
-        return;
     }
 
     /**

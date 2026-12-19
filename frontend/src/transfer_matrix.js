@@ -84,23 +84,29 @@ export function transfer_matrix(freqs, position, thickness,
     for (let j = 0; j < l; j++) {
         const f = freqs[j];
 
-        T.set(Gd); M.set(S);
+        if (N === 0) {
+            T.set(G0);
+            M.set(S0);
+        } else {
+            T.set(Gd);
+            M.set(S);
+        }
 
         for (let i = N - 1; i >= 0; i--) {
 
             // pd1 = cispi(-2·f·nd·thickness[i] / c0)
-            // pd2 = conj(pd1) = cispi(+2·f·nd·thickness[i] / c0)
+            // pd2 = cispi(+2·f·nd·thickness[i] / c0)
             const arg_re = -2 * f * nd_re * thickness[i] / c0;
             const arg_im = -2 * f * nd_im * thickness[i] / c0;
             const pd1 = cispi(arg_re, arg_im);
-            const pd2_re = pd1.re, pd2_im = -pd1.im;
+            const pd2 = cispi(-arg_re, -arg_im);
 
             // T[:,0] .*= pd1
             cmul_ip(T, 0, pd1.re, pd1.im);
             cmul_ip(T, 2, pd1.re, pd1.im);
             // T[:,1] .*= pd2
-            cmul_ip(T, 4, pd2_re, pd2_im);
-            cmul_ip(T, 6, pd2_re, pd2_im);
+            cmul_ip(T, 4, pd2.re, pd2.im);
+            cmul_ip(T, 6, pd2.re, pd2.im);
 
             matmul(W, T, S);  matsub(M, W);
             matmul(W, T, Gv); T.set(W);
